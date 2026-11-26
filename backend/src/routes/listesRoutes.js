@@ -6,6 +6,9 @@ const { validate } = require('../middleware/validate');
 
 const router = express.Router();
 
+// GET /api/listes : récupérer mes listes de cadeaux (client connecté)
+router.get('/', authenticateToken, listesController.getMesListes);
+
 // GET /api/listes/:code : consultation publique par code de partage (ami)
 router.get('/:code', listesController.getListeByCode);
 

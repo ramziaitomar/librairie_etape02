@@ -18,7 +18,7 @@ async function getPanier(req, res, next) {
     const items = await query(
       `SELECT pi.id, pi.panier_id, pi.ouvrage_id, pi.quantite, pi.prix_unitaire,
               (pi.quantite * pi.prix_unitaire) AS sous_total,
-              o.titre, o.auteur, o.isbn, o.stock
+              o.titre, o.auteur, o.isbn, o.stock, o.image_url
        FROM panier_items pi
        JOIN ouvrages o ON pi.ouvrage_id = o.id
        WHERE pi.panier_id = ?

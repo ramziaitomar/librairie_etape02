@@ -20,5 +20,6 @@ function authorizeRoles(...allowedRoles) {
 }
 
 module.exports = {
-  authorizeRoles
+  authorizeRoles,
+  verifierRole: authorizeRoles
 };

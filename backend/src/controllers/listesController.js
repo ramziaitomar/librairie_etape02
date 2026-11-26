@@ -45,6 +45,43 @@ async function createListe(req, res, next) {
   }
 }
 
+// GET /api/listes : Récupérer toutes les listes de cadeaux du client connecté
+async function getMesListes(req, res, next) {
+  try {
+    const listes = await query(
+      `SELECT lc.*
+       FROM listes_cadeaux lc
+       WHERE lc.proprietaire_id = ?
+       ORDER BY lc.date_creation DESC`,
+      [req.user.id]
+    );
+
+    const result = [];
+    for (const liste of listes) {
+      const items = await query(
+        `SELECT li.id, li.ouvrage_id, li.quantite_souhaitee,
+                o.titre, o.auteur, o.isbn, o.prix, o.stock, o.image_url
+         FROM liste_items li
+         JOIN ouvrages o ON li.ouvrage_id = o.id
+         WHERE li.liste_id = ?`,
+        [liste.id]
+      );
+      result.push({
+        ...liste,
+        items: items.map(it => ({ ...it, prix: parseFloat(it.prix) }))
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      count: result.length,
+      data: result
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 // GET /api/listes/:code : Consulter une liste de cadeaux par son code de partage (Ami / Public)
 async function getListeByCode(req, res, next) {
   try {
@@ -67,7 +104,7 @@ async function getListeByCode(req, res, next) {
     // Récupérer les articles dans la liste avec leurs détails d'ouvrage
     const items = await query(
       `SELECT li.id, li.ouvrage_id, li.quantite_souhaitee,
-              o.titre, o.auteur, o.isbn, o.prix, o.stock
+              o.titre, o.auteur, o.isbn, o.prix, o.stock, o.image_url
        FROM liste_items li
        JOIN ouvrages o ON li.ouvrage_id = o.id
        WHERE li.liste_id = ?`,
@@ -228,6 +265,7 @@ async function acheterDepuisListe(req, res, next) {
 
 module.exports = {
   createListe,
+  getMesListes,
   getListeByCode,
   addItemToListe,
   acheterDepuisListe

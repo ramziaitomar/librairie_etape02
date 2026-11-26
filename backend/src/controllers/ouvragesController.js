@@ -1,17 +1,20 @@
 const { query } = require('../config/db');
 
-// Liste des ouvrages avec filtres et respect de la règle métier (Stock > 0 pour le public)
+// Liste des ouvrages avec filtres et respect de la règle métier (Stock > 0 par défaut)
 async function getAllOuvrages(req, res, next) {
   try {
-    const { texte, categorie, popularite, min_prix, max_prix, all } = req.query;
+    const { texte, categorie, popularite, tri, min_prix, max_prix, all, inclure_epuises } = req.query;
 
-    // Déterminer si l'utilisateur a les droits pour voir le stock épuisé
+    // Déterminer si l'on affiche aussi les ouvrages épuisés (admin ou affichage vitrine explicite)
     const canSeeOutOfStock = req.user && ['gestionnaire', 'editeur', 'administrateur'].includes(req.user.role);
-    const showAll = canSeeOutOfStock && (all === 'true' || all === '1');
+    const showAll =
+      (canSeeOutOfStock && (all === 'true' || all === '1')) ||
+      inclure_epuises === 'true' ||
+      inclure_epuises === '1';
 
     let sql = `
       SELECT o.id, o.titre, o.auteur, o.isbn, o.description, o.prix, o.stock,
-             o.categorie_id, c.nom AS categorie_nom,
+             o.image_url, o.categorie_id, c.nom AS categorie_nom,
              COALESCE(AVG(a.note), 0) AS note_moyenne,
              COUNT(DISTINCT a.id) AS nb_avis,
              COALESCE(SUM(ci.quantite), 0) AS total_ventes
@@ -23,7 +26,7 @@ async function getAllOuvrages(req, res, next) {
     `;
     const params = [];
 
-    // Afficher seulement les livres en stock pour le public
+    // Afficher seulement les livres en stock par défaut
     if (!showAll) {
       sql += ' AND o.stock > 0';
     }
@@ -58,10 +61,14 @@ async function getAllOuvrages(req, res, next) {
 
     sql += ' GROUP BY o.id';
 
-    // Tri selon la popularité ou date
-    if (popularite === 'ventes') {
+    // Tri selon le paramètre tri ou popularite
+    if (tri === 'prix_asc') {
+      sql += ' ORDER BY o.prix ASC, o.id DESC';
+    } else if (tri === 'prix_desc') {
+      sql += ' ORDER BY o.prix DESC, o.id DESC';
+    } else if (popularite === 'ventes' || tri === 'ventes') {
       sql += ' ORDER BY total_ventes DESC, o.id DESC';
-    } else if (popularite === 'notes') {
+    } else if (popularite === 'notes' || tri === 'notes') {
       sql += ' ORDER BY note_moyenne DESC, nb_avis DESC';
     } else {
       sql += ' ORDER BY o.id DESC';
@@ -153,7 +160,7 @@ async function getOuvrageById(req, res, next) {
 // Créer un ouvrage (Gestionnaire / Editeur / Admin)
 async function createOuvrage(req, res, next) {
   try {
-    const { titre, auteur, isbn, description, prix, stock, categorie_id } = req.body;
+    const { titre, auteur, isbn, description, prix, stock, categorie_id, image_url } = req.body;
 
     // Vérifier l'existence de la catégorie
     const cat = await query('SELECT id FROM categories WHERE id = ?', [categorie_id]);
@@ -167,10 +174,12 @@ async function createOuvrage(req, res, next) {
       return res.status(409).json({ success: false, message: 'Un ouvrage avec cet ISBN existe déjà.' });
     }
 
+    const finalImage = image_url && image_url.trim() !== '' ? image_url.trim() : 'patisserie_francaise.jpg';
+
     const result = await query(
-      `INSERT INTO ouvrages (titre, auteur, isbn, description, prix, stock, categorie_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [titre, auteur, isbn, description || null, prix, stock !== undefined ? stock : 0, categorie_id]
+      `INSERT INTO ouvrages (titre, auteur, isbn, description, prix, stock, categorie_id, image_url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [titre, auteur, isbn, description || null, prix, stock !== undefined ? stock : 0, categorie_id, finalImage]
     );
 
     res.status(201).json({
@@ -181,9 +190,11 @@ async function createOuvrage(req, res, next) {
         titre,
         auteur,
         isbn,
+        description: description || null,
         prix: parseFloat(prix),
         stock: parseInt(stock || 0, 10),
-        categorie_id
+        categorie_id,
+        image_url: finalImage
       }
     });
   } catch (error) {
@@ -195,7 +206,7 @@ async function createOuvrage(req, res, next) {
 async function updateOuvrage(req, res, next) {
   try {
     const { id } = req.params;
-    const { titre, auteur, isbn, description, prix, stock, categorie_id } = req.body;
+    const { titre, auteur, isbn, description, prix, stock, categorie_id, image_url } = req.body;
 
     const books = await query('SELECT * FROM ouvrages WHERE id = ?', [id]);
     if (books.length === 0) {
@@ -224,14 +235,15 @@ async function updateOuvrage(req, res, next) {
       description: description !== undefined ? description : current.description,
       prix: prix !== undefined ? prix : current.prix,
       stock: stock !== undefined ? stock : current.stock,
-      categorie_id: categorie_id !== undefined ? categorie_id : current.categorie_id
+      categorie_id: categorie_id !== undefined ? categorie_id : current.categorie_id,
+      image_url: image_url !== undefined ? image_url : current.image_url
     };
 
     await query(
       `UPDATE ouvrages
-       SET titre = ?, auteur = ?, isbn = ?, description = ?, prix = ?, stock = ?, categorie_id = ?
+       SET titre = ?, auteur = ?, isbn = ?, description = ?, prix = ?, stock = ?, categorie_id = ?, image_url = ?
        WHERE id = ?`,
-      [updated.titre, updated.auteur, updated.isbn, updated.description, updated.prix, updated.stock, updated.categorie_id, id]
+      [updated.titre, updated.auteur, updated.isbn, updated.description, updated.prix, updated.stock, updated.categorie_id, updated.image_url, id]
     );
 
     res.status(200).json({

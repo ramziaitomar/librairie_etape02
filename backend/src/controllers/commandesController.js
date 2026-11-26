@@ -243,15 +243,15 @@ async function getCommandeById(req, res, next) {
     const items = await query(
       `SELECT ci.id, ci.ouvrage_id, ci.quantite, ci.prix_unitaire,
               (ci.quantite * ci.prix_unitaire) AS sous_total,
-              o.titre, o.auteur, o.isbn
+              o.titre, o.auteur, o.isbn, o.image_url
        FROM commande_items ci
        JOIN ouvrages o ON ci.ouvrage_id = o.id
        WHERE ci.commande_id = ?`,
       [id]
     );
 
-    // Récupérer le paiement
-    const payments = await query('SELECT * FROM payments WHERE commande_id = ?', [id]);
+    // Récupérer les paiements (relation 1:N entre commandes et payments)
+    const payments = await query('SELECT * FROM payments WHERE commande_id = ? ORDER BY created_at DESC', [id]);
 
     res.status(200).json({
       success: true,
@@ -263,7 +263,8 @@ async function getCommandeById(req, res, next) {
           prix_unitaire: parseFloat(item.prix_unitaire),
           sous_total: parseFloat(Number(item.sous_total).toFixed(2))
         })),
-        paiement: payments[0] || null
+        paiement: payments[0] || null,
+        paiements: payments
       }
     });
   } catch (error) {

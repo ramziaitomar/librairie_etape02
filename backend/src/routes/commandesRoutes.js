@@ -28,17 +28,15 @@ router.get('/', commandesController.getCommandes);
 // GET /api/commandes/:id : détail
 router.get('/:id', commandesController.getCommandeById);
 
-// PUT /api/commandes/:id/status : mise à jour du statut (Admin ou Gestionnaire)
-router.put(
-  '/:id/status',
-  authorizeRoles('administrateur', 'gestionnaire'),
-  [
-    body('statut')
-      .isIn(['en_cours', 'payee', 'annulee', 'expediee'])
-      .withMessage('Statut de commande invalide.'),
-    validate
-  ],
-  commandesController.updateStatus
-);
+// PUT /api/commandes/:id et /api/commandes/:id/status : mise à jour du statut (Admin ou Gestionnaire)
+const statusValidation = [
+  body('statut')
+    .isIn(['en_cours', 'payee', 'annulee', 'expediee'])
+    .withMessage('Statut de commande invalide.'),
+  validate
+];
+
+router.put('/:id', authorizeRoles('administrateur', 'gestionnaire'), statusValidation, commandesController.updateStatus);
+router.put('/:id/status', authorizeRoles('administrateur', 'gestionnaire'), statusValidation, commandesController.updateStatus);
 
 module.exports = router;

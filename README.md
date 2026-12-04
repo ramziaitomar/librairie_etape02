@@ -6,6 +6,7 @@ Application e-commerce complète (Front-end React + Bootstrap / Back-end Node.js
 - **Membres du binôme** :
   - **Ramzi Ait Omar**
   - **Oussama Ezziani**
+  - - **EUNICE ORLANE **
 
 ---
 
